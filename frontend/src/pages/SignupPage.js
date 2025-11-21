@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { Calendar, Mail, Lock, User, Phone } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 
-const SignupPage = ({ login }) => {
+const SignupPage = () => {
+  const { signUp } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -21,17 +22,39 @@ const SignupPage = ({ login }) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  const validateForm = () => {
+    const { email, password } = formData;
+    // Basic email regex
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      toast.error('Invalid email format');
+      return false;
+    }
+    // Password strength: at least 6 chars
+    if (password.length < 6) {
+      toast.error('Password must be at least 6 characters');
+      return false;
+    }
+    return true;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!validateForm()) return;
+
     setLoading(true);
 
     try {
-      const response = await axios.post('/auth/signup', formData);
-      toast.success(response.data.message);
-      login(response.data.token, response.data.user);
-      navigate('/user/dashboard');
+      // Passing metadata (name, phone, role) to Supabase
+      await signUp(formData.email, formData.password, {
+        name: formData.name,
+        phone: formData.phone,
+        role: 'user' // Default role
+      });
+      toast.success('Account created successfully! Please check your email to confirm.');
+      navigate('/login'); // Or dashboard if auto-confirm is on, but usually Supabase requires email confirm by default
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Signup failed');
+      toast.error(error.message || 'Signup failed');
     } finally {
       setLoading(false);
     }
